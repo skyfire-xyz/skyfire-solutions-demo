@@ -55,6 +55,6 @@
     "ts-node": "10.9.2"
   },
   "resolutions": {
-    "**/@typescript-eslint/typescript-estree/minimatch": "11.0.4"
+    "**/@typescript-eslint/typescript-estree/minimatch": "11.0.10"
   }
 }
