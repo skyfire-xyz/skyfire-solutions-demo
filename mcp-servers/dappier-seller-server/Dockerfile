@@ -13,6 +13,9 @@ COPY lib lib
 RUN yarn tsc
 RUN yarn install --prod --frozen-lockfile
 
+# Pinned Doppler CLI (static binary), copied into the final stage
+FROM --platform=linux/amd64 dopplerhq/cli:3.76.5 AS doppler
+
 FROM --platform=linux/amd64 node:24.22.1-alpine3.24
 
 
@@ -20,6 +23,9 @@ RUN apk add --no-cache tini
 # Tini is now available at /sbin/tini
 # Render.com overrides entrypoint
 ENTRYPOINT ["/sbin/tini", "--"]
+
+# Doppler CLI, so Render can run the service as `doppler run -- <start command>`
+COPY --from=doppler /bin/doppler /usr/local/bin/doppler
 
 EXPOSE 4000
 
