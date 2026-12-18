@@ -1,6 +1,9 @@
 # Pin base image to same version as MCP servers
 FROM node:24.22.1-alpine3.24 AS base
 
+# Pinned Doppler CLI (static binary), copied into the runner stage
+FROM dopplerhq/cli:3.76.5 AS doppler
+
 # Stage 1: Install dependencies
 FROM base AS deps
 WORKDIR /app
@@ -20,6 +23,8 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
+# Doppler CLI, so Render can run the service as `doppler run -- <start command>`
+COPY --from=doppler /bin/doppler /usr/local/bin/doppler
 
 EXPOSE 3000
 CMD ["node", "server.js"]
