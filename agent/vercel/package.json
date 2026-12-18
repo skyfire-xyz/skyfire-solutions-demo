@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "node .next/standalone/server.js",
-    "start:doppler": "doppler run -- node .next/standalone/server.js",
+    "start:doppler": "doppler run -- yarn start",
     "lint": "eslint",
     "codebase": "code2prompt $(pwd) --include=\"*.ts,*.tsx,*.js,*.jsx,*.json,*.css,*.scss,*.html,*.md\""
   },
