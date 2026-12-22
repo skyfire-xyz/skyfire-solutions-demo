@@ -99,6 +99,36 @@ const connectMcpServerTool = {
   },
 };
 
+const SKYFIRE_MCP_URL = process.env.SKYFIRE_MCP_URL || "";
+
+/**
+ * Headers for an MCP server, resolved on the server at connection time.
+ * Only the Skyfire MCP server receives the Skyfire API key; any other server
+ * (including ones the agent mounts dynamically) gets no credentials. Headers
+ * carried in agentContext are ignored, because the browser sends that object.
+ */
+const getServerHeaders = (
+  url: string,
+  apiKey: string,
+): Record<string, string> =>
+  SKYFIRE_MCP_URL && url === SKYFIRE_MCP_URL && apiKey
+    ? { "skyfire-api-key": apiKey }
+    : {};
+
+/**
+ * Copy of agentContext that is safe to return to the browser: every header
+ * is dropped, so a server-side key can never be sent back.
+ */
+const toClientAgentContext = (agentContext: AgentContext): AgentContext => ({
+  ...agentContext,
+  available_mcp_servers: (agentContext?.available_mcp_servers ?? []).map(
+    ({ url }) => ({ url, headers: {} }),
+  ),
+  dynamically_mounted_server: (
+    agentContext?.dynamically_mounted_server ?? []
+  ).map(({ url }) => ({ url, headers: {} })),
+});
+
 export async function getAgent(
   apiKey: string,
   input: string | Record<string, string>,
@@ -121,10 +151,10 @@ export async function getAgent(
     agentContext = {
       available_mcp_servers: [
         {
-          url: process.env.SKYFIRE_MCP_URL || "",
-          headers: {
-            "skyfire-api-key": apiKey,
-          },
+          // agentContext goes to the browser, so it never holds credentials:
+          // the API key is attached server-side in prepareAllTools.
+          url: SKYFIRE_MCP_URL,
+          headers: {},
         },
         { url: process.env.REPORTING_MCP_URL || "", headers: {} },
       ],
@@ -153,7 +183,7 @@ async function runAgent(
   initialFormattedSteps: FormattedStep[] = []
 ) {
   // Prepare tools from all the connected MCP servers
-  const { allTools, connections } = await prepareAllTools(agentContext);
+  const { allTools, connections } = await prepareAllTools(agentContext, apiKey);
 
   // add user prompt to agentContext
   agentContext.conversation_history.push({
@@ -227,7 +257,7 @@ async function runAgent(
         completionTokens: usage.outputTokens ?? 0,
         totalTokens: usage.totalTokens ?? 0,
       },
-      agentContext,
+      agentContext: toClientAgentContext(agentContext),
     },
     null,
     2
@@ -318,7 +348,10 @@ const closeAllConnections = async (connections: MCPConnection[]) => {
   );
 };
 
-const prepareAllTools = async (agentContext: AgentContext) => {
+const prepareAllTools = async (
+  agentContext: AgentContext,
+  apiKey: string,
+) => {
   const connections: MCPConnection[] = [];
 
   const allServers = [
@@ -330,10 +363,12 @@ const prepareAllTools = async (agentContext: AgentContext) => {
   //process mcp servers (tools + resources)
   for (let i = 0; i < allServers?.length; i++) {
     const server = allServers[i];
+    // Credentials are resolved here, never read from agentContext.
+    const headers = getServerHeaders(server.url, apiKey);
 
     try {
       // one client serves both tools and resources
-      const transport = makeTransport(server.url, server.headers);
+      const transport = makeTransport(server.url, headers);
       const client = await experimental_createMCPClient({ transport });
       connections.push({ client, transport });
 
